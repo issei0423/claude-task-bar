@@ -36,7 +36,27 @@ public static class ConsoleProbe
     [DllImport("user32.dll")] private static extern IntPtr GetAncestor(IntPtr hwnd, uint flags);
     [DllImport("user32.dll")] private static extern bool IsWindow(IntPtr hwnd);
 
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern int GetClassNameW(IntPtr hwnd, StringBuilder name, int max);
+
     private const uint GA_ROOTOWNER = 3;
+
+    /// <summary>
+    /// Is this the stand-in window ConPTY makes for a pseudo console? It is
+    /// never the terminal the user sees. Windows Terminal gives it an owner
+    /// (so GA_ROOTOWNER walks past it); other ConPTY terminals such as nterm
+    /// do not. Never throws.
+    /// </summary>
+    public static bool IsPseudoConsole(IntPtr hwnd)
+    {
+        try
+        {
+            var sb = new StringBuilder(64);
+            return GetClassNameW(hwnd, sb, sb.Capacity) > 0 &&
+                   string.Equals(sb.ToString(), "PseudoConsoleWindow", StringComparison.Ordinal);
+        }
+        catch { return false; }
+    }
 
     // Attaching is process-wide state: one probe at a time.
     private static readonly object Gate = new();
@@ -65,6 +85,10 @@ public static class ConsoleProbe
                 var root = GetAncestor(console, GA_ROOTOWNER);
                 var window = root != IntPtr.Zero ? root : console;
                 if (!IsWindow(window)) return null;
+                // A ConPTY terminal that does not own its pseudo console window
+                // (nterm, unlike Windows Terminal) leaves us at that hidden
+                // stand-in: not the terminal, so let the parent walk find it.
+                if (IsPseudoConsole(window)) return null;
 
                 return new ConsoleInfo(window.ToInt64().ToString(CultureInfo.InvariantCulture), title);
             }
