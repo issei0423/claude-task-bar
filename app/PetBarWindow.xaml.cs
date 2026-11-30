@@ -40,6 +40,9 @@ public partial class PetBarWindow : Window
     private const int GWL_EXSTYLE = -20;
     private const int WS_EX_TOOLWINDOW = 0x80;
     private const int WS_EX_NOACTIVATE = 0x08000000;
+    [DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
+    private static readonly IntPtr HWND_TOPMOST = new(-1);
+    private const uint SWP_NOSIZE = 0x0001, SWP_NOMOVE = 0x0002, SWP_NOACTIVATE = 0x0010, SWP_NOOWNERZORDER = 0x0200;
 
     private const double OverflowColumn = 28; // WPF units, right of the stage
     private const double BubbleBand = 44;     // WPF units, above the picture
@@ -257,10 +260,25 @@ public partial class PetBarWindow : Window
         {
             _lastSlowMs = now;
             Relayout(); // follows the taskbar if it moved
+            StayOnTop();
             foreach (var v in _views.Values)
                 if (_sessions.TryGetValue(v.SessionId, out var s)) v.TipText.Text = TooltipFor(s);
         }
         Draw();
+    }
+
+    /// <summary>
+    /// Put the window back at the top of the always-on-top band. It can slip
+    /// below ordinary windows while still marked topmost (seen 2026-11-30: a
+    /// maximized Chrome covered the pets until restart), and WPF never
+    /// re-applies Topmost by itself. Only the z-order changes: no move, no
+    /// resize, no activation.
+    /// </summary>
+    private void StayOnTop()
+    {
+        var h = new WindowInteropHelper(this).Handle;
+        if (h != IntPtr.Zero)
+            SetWindowPos(h, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER);
     }
 
     /// <summary>Size and place the window: bottom-right of the work area, on whole screen pixels.</summary>
