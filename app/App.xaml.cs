@@ -209,6 +209,13 @@ public partial class App : System.Windows.Application
         var console = s.Pid >= 1 ? ConsoleProbe.Find(s.Pid) : null;
         var hwnd = JumpTarget.ChooseWindow(console?.Hwnd, s.Hwnd, WindowUsable);
         var how = hwnd.Length == 0 ? "none" : (console != null && hwnd == console.Hwnd ? "console" : "fallback");
+        // Neither worked (e.g. the hook stored nterm's hidden pseudo console
+        // window): walk up from Claude to the terminal's window now.
+        if (hwnd.Length == 0 && s.Pid >= 1)
+        {
+            hwnd = JumpTarget.ChooseWindow(FindWindowOf(s.Pid), null, WindowUsable);
+            if (hwnd.Length > 0) how = "parent";
+        }
 
         // Window first, so a failed tab switch still lands the user in the right app.
         WindowFocus.Focus(hwnd, s.Source);
@@ -273,6 +280,7 @@ public partial class App : System.Windows.Application
         if (!long.TryParse(hwnd, out var h)) return false;
         var ptr = new IntPtr(h);
         if (!IsWindow(ptr)) return false;
+        if (ConsoleProbe.IsPseudoConsole(ptr)) return false; // ConPTY's hidden stand-in, not the terminal
         try
         {
             if (GetWindowThreadProcessId(ptr, out var owner) == 0 || owner == 0) return false;
@@ -504,7 +512,9 @@ public partial class App : System.Windows.Application
                 {
                     using var p = System.Diagnostics.Process.GetProcessById(cur);
                     var h = p.MainWindowHandle;
-                    if (h != IntPtr.Zero)
+                    // Under nterm (ConPTY), claude and its shells "own" the hidden
+                    // pseudo console window: skip it and keep walking up to nterm.
+                    if (h != IntPtr.Zero && !ConsoleProbe.IsPseudoConsole(h))
                     {
                         // explorer's windows are internal helpers, not the terminal: take none.
                         if (IsExplorer(p.ProcessName)) return "";
