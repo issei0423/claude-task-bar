@@ -236,6 +236,19 @@ public static class Program
             Check(AppConfig.Load(path).OrcaPath == "", "missing orcaPath -> empty");
             File.WriteAllText(path, "{\"orcaPath\": 5}");
             Check(AppConfig.Load(path).OrcaPath == "", "non-string orcaPath -> empty");
+
+            File.WriteAllText(path, "{\"port\": 9999}");
+            Check(AppConfig.Load(path).PetSide == PetSide.Right, "missing petSide -> right");
+            File.WriteAllText(path, "{\"petSide\": \"left\"}");
+            Check(AppConfig.Load(path).PetSide == PetSide.Left, "petSide left is read");
+            File.WriteAllText(path, "{\"petSide\": \" Left \"}");
+            Check(AppConfig.Load(path).PetSide == PetSide.Left, "petSide ignores case and spaces");
+            File.WriteAllText(path, "{\"petSide\": \"center\"}");
+            Check(AppConfig.Load(path).PetSide == PetSide.Right, "unknown petSide -> right");
+            File.WriteAllText(path, "{\"petSide\": 1}");
+            Check(AppConfig.Load(path).PetSide == PetSide.Right, "non-string petSide -> right");
+            File.WriteAllText(path, "broken");
+            Check(AppConfig.Load(path).PetSide == PetSide.Right, "broken config -> right");
         }
         finally { try { Directory.Delete(dir, true); } catch { } }
     }

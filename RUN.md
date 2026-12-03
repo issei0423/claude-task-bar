@@ -98,7 +98,7 @@ Claude Code の各フック
 `%LOCALAPPDATA%\claude-task-bar\config.json`：
 
 ```json
-{ "port": 8765, "orcaPath": "D:\\Tools\\orca\\resources\\bin\\orca.exe", "petScale": 3 }
+{ "port": 8765, "orcaPath": "D:\\Tools\\orca\\resources\\bin\\orca.exe", "petScale": 3, "petSide": "left" }
 ```
 
 - `port`：受信ポート。アプリと notify.ps1 の両方が同じファイルを読む。
@@ -111,6 +111,9 @@ Claude Code の各フック
 - `petScale`（省略可）：ペットの絵の1ドットを画面の何ピクセルで描くか。整数の 1〜6、
   省略・範囲の外・数でない値は 2。絵は 32×32 ドットなので、2 なら 64×64 ピクセル。
   大きい画面や高い解像度では 3 や 4 にすると見やすい。
+- `petSide`（省略可）：ペットのバーを置く角。`"left"` で作業領域の左下、`"right"` で右下。
+  省略・それ以外の値・文字列でない値は右下（大文字・小文字と前後の空白は区別しない）。
+  ほかの窓と重なるときに使う（#16）。
 
 ## ペットの絵を作り直したとき
 

@@ -29,7 +29,7 @@ public partial class App : System.Windows.Application
         if (!created) { Shutdown(); return; }
 
         _config = AppConfig.Load();
-        _petBar = new PetBarWindow(_registry, JumpToSession, _config.PetScale);
+        _petBar = new PetBarWindow(_registry, JumpToSession, _config.PetScale, _config.PetSide);
         _registry.Changed += () => Dispatcher.BeginInvoke(new Action(() => _petBar?.Refresh()));
 
         _tray = new WForms.NotifyIcon { Icon = LoadTrayIcon(), Visible = true, Text = "claude-task-bar" };
