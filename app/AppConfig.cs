@@ -11,7 +11,10 @@ namespace ClaudeTaskBar;
 /// notify.ps1 reads the same file for the port.
 /// Example: { "port": 8765, "orcaPath": "D:\\Tools\\orca\\resources\\bin\\orca.exe", "petScale": 2 }
 /// Fleeing (5-hour usage high): "usageFile", "fleeThreshold" (0-100, default 90), "fleeEnabled" (default true).
+/// Where the pet bar sits: "petSide": "left" or "right" (default right; anything else is right).
 /// </summary>
+public enum PetSide { Right, Left }
+
 public sealed class AppConfig
 {
     public int Port { get; init; } = 8765;
@@ -37,6 +40,13 @@ public sealed class AppConfig
 
     /// <summary>False turns the fleeing off.</summary>
     public bool FleeEnabled { get; init; } = true;
+
+    /// <summary>Which bottom corner of the work area the pet bar sits in (#16).</summary>
+    public PetSide PetSide { get; init; } = PetSide.Right;
+
+    /// <summary>"left" (any case, spaces trimmed) is left; everything else is right.</summary>
+    public static PetSide ParsePetSide(string? value) =>
+        string.Equals(value?.Trim(), "left", StringComparison.OrdinalIgnoreCase) ? PetSide.Left : PetSide.Right;
 
     /// <summary>"~" at the start means the user's folder; %VAR% is expanded.</summary>
     public static string ExpandPath(string path)
@@ -106,10 +116,18 @@ public sealed class AppConfig
             {
                 fleeEnabled = fe.GetBoolean();
             }
+            PetSide petSide = PetSide.Right;
+            if (root.ValueKind == JsonValueKind.Object &&
+                root.TryGetProperty("petSide", out var side) &&
+                side.ValueKind == JsonValueKind.String)
+            {
+                petSide = ParsePetSide(side.GetString());
+            }
             return new AppConfig
             {
                 Port = port, OrcaPath = orcaPath, PetScale = petScale,
                 UsageFile = usageFile, FleeThreshold = fleeThreshold, FleeEnabled = fleeEnabled,
+                PetSide = petSide,
             };
         }
         catch

@@ -46,7 +46,7 @@ public partial class PetBarWindow : Window
 
     private const double OverflowColumn = 28; // WPF units, right of the stage
     private const double BubbleBand = 44;     // WPF units, above the picture
-    private const double RightMargin = 6;     // WPF units, from the work area's right edge
+    private const double SideMargin = 6;      // WPF units, from the work area's left or right edge
 
     private static readonly SolidColorBrush BubbleFill = Frozen(Color.FromRgb(0xfa, 0xf6, 0xee));
     private static readonly SolidColorBrush BubbleLine = Frozen(Color.FromRgb(0x7a, 0x3b, 0x28));
@@ -64,6 +64,7 @@ public partial class PetBarWindow : Window
     private readonly SessionRegistry _registry;
     private readonly Action<SessionInfo> _onJump;
     private readonly int _scale;
+    private readonly PetSide _side;
     private readonly DispatcherTimer _tick;
     private readonly Stopwatch _clock = new();
     private readonly PetStage _stage = new();
@@ -83,12 +84,13 @@ public partial class PetBarWindow : Window
     /// <summary>Why the pet pictures could not be loaded (null when they were).</summary>
     public string? LoadError { get; private set; }
 
-    public PetBarWindow(SessionRegistry registry, Action<SessionInfo> onJump, int petScale = AppConfig.DefaultPetScale)
+    public PetBarWindow(SessionRegistry registry, Action<SessionInfo> onJump, int petScale = AppConfig.DefaultPetScale, PetSide side = PetSide.Right)
     {
         InitializeComponent();
         _registry = registry;
         _onJump = onJump;
         _scale = Math.Clamp(petScale, 1, 6);
+        _side = side;
 
         _overflow = new TextBlock
         {
@@ -298,7 +300,10 @@ public partial class PetBarWindow : Window
         Height = hPx / dpi;
 
         var wa = SystemParameters.WorkArea;
-        int leftPx = (int)Math.Round(wa.Right * dpi) - (int)Math.Round(RightMargin * dpi) - wPx;
+        int marginPx = (int)Math.Round(SideMargin * dpi);
+        int leftPx = _side == PetSide.Left
+            ? (int)Math.Round(wa.Left * dpi) + marginPx
+            : (int)Math.Round(wa.Right * dpi) - marginPx - wPx;
         int topPx = (int)Math.Round(wa.Bottom * dpi) - hPx; // bottom edge = top edge of the taskbar
         Left = leftPx / dpi;
         Top = topPx / dpi;
