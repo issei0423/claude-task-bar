@@ -76,7 +76,7 @@ Claude Code の各フック
        （窓は、そのセッションのコンソール（pid の AttachConsole → GetConsoleWindow →
        大元の持ち主）に聞く。聞けなければフックの hwnd。explorer の窓には飛ばない。
        Windows Terminal では、コンソールの題と同じ名前のタブがちょうど1つあれば、そのタブも選ぶ。
-       押すたびに %TEMP%\ctb.log に「jump: <名前> pid=.. window=.. (console|fallback|none) tab=..」の行が出る。
+       押すたびに %TEMP%\ctb.log に「jump: <名前> pid=.. window=.. (console|fallback|parent|none) tab=..」の行が出る。
        題を手で変えたタブ・同じ題のタブが2つあるときは、窓だけ前に出る）
        orca_terminal があれば、続けて OrcaJump が
        orca.exe terminal switch --terminal <orca_terminal> --json を呼び、
@@ -95,25 +95,36 @@ Claude Code の各フック
 
 ## 設定
 
-`%LOCALAPPDATA%\claude-task-bar\config.json`：
+`%LOCALAPPDATA%\claude-task-bar\config.json`（キーはすべて省略できる）：
 
 ```json
-{ "port": 8765, "orcaPath": "D:\\Tools\\orca\\resources\\bin\\orca.exe", "petScale": 3, "petSide": "left" }
+{
+  "port": 8765,
+  "orcaPath": "D:\\Tools\\orca\\resources\\bin\\orca.exe",
+  "petScale": 3,
+  "petSide": "left",
+  "usageFile": "~/.claude/statusline-last.json",
+  "fleeThreshold": 90,
+  "fleeEnabled": true
+}
 ```
 
-- `port`：受信ポート。アプリと notify.ps1 の両方が同じファイルを読む。
-  無い・壊れている場合は 8765 で起動する。
-- `orcaPath`（省略可）：Orca のタブ切り替えに使う `orca.exe` のフルパス。
-  `.exe` で終わるフルパスのときだけ使う。省略時は
-  `%LOCALAPPDATA%\Programs\orca\resources\bin\orca.exe` → PATH の各フォルダの
-  `orca.exe` の順で探す（`orca.cmd` は使わない）。見つからなければタブは切り替えず、
-  窓を前面化するだけ。設定はアプリの起動時に1回だけ読む。
-- `petScale`（省略可）：ペットの絵の1ドットを画面の何ピクセルで描くか。整数の 1〜6、
-  省略・範囲の外・数でない値は 2。絵は 32×32 ドットなので、2 なら 64×64 ピクセル。
-  大きい画面や高い解像度では 3 や 4 にすると見やすい。
-- `petSide`（省略可）：ペットのバーを置く角。`"left"` で作業領域の左下、`"right"` で右下。
-  省略・それ以外の値・文字列でない値は右下（大文字・小文字と前後の空白は区別しない）。
-  ほかの窓と重なるときに使う（#16）。
+| キー | 既定値 | 意味 |
+| :-- | :-- | :-- |
+| `port` | `8765` | 受信ポート。1〜65535 の整数。アプリと notify.ps1 の両方が同じファイルを読む。無い・壊れている・範囲の外・数でない値は 8765 |
+| `orcaPath` | 空（下の順で探す） | Orca のタブ切り替えに使う `orca.exe` のフルパス。`.exe` で終わるフルパスのときだけ使う。空のときは `%LOCALAPPDATA%\Programs\orca\resources\bin\orca.exe` → PATH の各フォルダの `orca.exe` の順で探す（`orca.cmd` は使わない）。見つからなければタブは切り替えず、窓を前面化するだけ |
+| `petScale` | `2` | ペットの絵の1ドットを画面の何ピクセルで描くか。整数の 1〜6。省略・範囲の外・数でない値は 2。絵は 32×32 ドットなので、2 なら 64×64 ピクセル。大きい画面や高い解像度では 3 や 4 にすると見やすい |
+| `petSide` | `"right"` | ペットのバーを置く角。`"left"` で作業領域の左下、`"right"` で右下。省略・それ以外の値・文字列でない値は右下（大文字・小文字と前後の空白は区別しない）。ほかの窓と重なるときに使う（#16） |
+| `usageFile` | `%USERPROFILE%\.claude\statusline-last.json` | 5時間枠の使用量を読むファイル（Claude Code のステータスラインが書き出すもの。書き出す側はこのリポジトリには無い）。先頭の `~` と `%VAR%` は展開する。空・文字列でない値は既定のファイル |
+| `fleeThreshold` | `90` | 5時間枠の使用量がこの割合（%）に**達した**ら、ペットが逃げ回る。0〜100 の数（小数可）。範囲の外・数でない値は 90 |
+| `fleeEnabled` | `true` | `false` にすると使用量を読まず、ペットは逃げない。`true` / `false` 以外の値は `true` |
+
+- 設定はアプリの起動時に1回だけ読む。変えたらアプリを起こし直す（notify.ps1 は呼ばれるたびに `port` を読む）。
+- 逃げ回るのは、呼ばれていない（質問待ち・完了(未確認)以外の）ペット。使用量は5秒おきに `usageFile` から読む。
+  `five_hour.used_percentage`（0〜100）が読めたときだけ判定し、ファイルが無い・読めない・壊れているときは使用量が不明として、逃げない。
+  `resets_at`（Unix 秒）を過ぎた枠は 0% として扱う（ファイルはステータスラインが描かれたときにしか書き換わらないため）。
+- トレイメニューの「テスト: 大焦り（使用量 90% 超えのふり）」で、使用量に関係なく逃げ回る様子を確かめられる。
+- 逃げ始め・止まりは %TEMP%\ctb.log に「fleeing on/off (5-hour usage ..%, threshold ..%)」の行が出る。
 
 ## ペットの絵を作り直したとき
 
@@ -138,15 +149,16 @@ dotnet run
 
 ## 現在の制限
 
-- フォーカスは「端末ウィンドウ」単位。タブまで切り替えるのは Orca の中だけ。
-  Windows Terminal など、ほかの複数タブの端末の特定タブへの切り替えは未対応
-  （ウィンドウを前面化するのみ）。
+- フォーカスは「端末ウィンドウ」単位が基本。タブまで切り替えるのは次の2つだけ。
+  - Orca の中：`orca.exe terminal switch` でそのタブへ。
+  - Windows Terminal：コンソールの題と同じ名前のタブがちょうど1つあるとき。題を手で変えたタブ・同じ題のタブが2つあるときは、窓だけ前に出る。
+  それ以外の端末は、窓を前面化するのみ。
 - web / Claude in Chrome / Claude Desktop 用アダプタは未実装（次段階）。
   ただしイベント形式は共通なので、同じ POST /event に送ればペットになる。
-- 設定はポートと orcaPath のみ。設定UIは今後。
+- 設定はファイル（`config.json`）で書く。設定UIは今後。設定を変えたらアプリを起こし直す。
 
 ## 次のステップ
 
 1. web / Claude in Chrome 用のブラウザ拡張アダプタ（DOM監視 → 同じ /event を叩く）
 2. Claude Desktop 用 UserNotificationListener アダプタ
-3. Orca 以外のタブ単位のフォーカス、設定UI
+3. Orca・Windows Terminal 以外のタブ単位のフォーカス、設定UI
